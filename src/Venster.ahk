@@ -184,17 +184,36 @@ class Venster {
         else
             this.Status("fout", "Pharmacom is niet geopend. Open Pharmacom met het scherm Aanschrijfbuffer.")
         Log("Verbinding: " Tx)
+        if St = "jab"
+            for Regel in Ph.KoppelingOnderzoek().regels
+                Log("  " Regel)
         return St
     }
 
     static KoppelingInschakelen() {
-        if Ph.KoppelingInschakelen() {
-            Log("Java Access Bridge ingeschakeld")
-            this.VerbStatus := ""
-            this.Verbind()
-            this.Melding("Koppeling ingeschakeld", "Sluit Pharmacom helemaal af en start het opnieuw. Deze app maakt daarna vanzelf verbinding.")
-        } else
+        WasAan := Ph.JabPropsAan()
+        if !WasAan && !Ph.KoppelingInschakelen() {
             this.Melding("Koppeling mislukt", "De koppeling kon niet ingeschakeld worden.`n`nVoer eventueel handmatig uit:`n" Ph.JreBin "\jabswitch.exe -enable", "fout")
+            return
+        }
+        if !WasAan
+            Log("Java Access Bridge ingeschakeld")
+        this.VerbStatus := ""
+        if this.Verbind() = "ok"
+            return
+        if !WasAan {
+            this.Melding("Koppeling ingeschakeld", "Sluit Pharmacom helemaal af en start het opnieuw. Deze app maakt daarna vanzelf verbinding.")
+            return
+        }
+        ; Stond al aan en toch geen verbinding: zeg waarom (voor zover te zien)
+        Log("Koppeling stond al aan, maar er is geen verbinding")
+        O := Ph.KoppelingOnderzoek()
+        Details := ""
+        for Regel in O.regels
+            if SubStr(Regel, 1, 8) != "Oorzaak:"
+                Details .= Regel "`n"
+        this.Melding("Geen verbinding met Pharmacom", "De koppeling staat al aan, maar Pharmacom maakt er geen gebruik van.`n`n"
+            . (O.oorzaak != "" ? O.oorzaak "`n`n" : "") "Wat de app ziet:`n" Details, "waarschuwing")
     }
 
     ; --- Dialoogvensters in de stijl van de app ------------------------------
@@ -476,6 +495,9 @@ class Venster {
         D .= "App: " (A_PtrSize = 8 ? "64-bit" : "32-bit") ", AutoHotkey " A_AhkVersion "`n"
         D .= "Koppeling ingesteld: " (Ph.JabPropsAan() ? "ja" : "nee") "`n"
         D .= "Koppeling actief: " (Ph.Verbonden ? "ja (" Jab.dll ")" : "nee") "`n"
+        if !Ph.Verbonden && Ph.Hwnd
+            for Regel in Ph.KoppelingOnderzoek().regels
+                D .= "  " Regel "`n"
         D .= "Instellingen: " Inst.Bestand "`n"
         D .= "Updates: " (Inst.UpdateMap != "" ? "map " Inst.UpdateMap : "geen map") ", " (Update.GitHub != "" ? "GitHub " Update.GitHub : "geen GitHub") "`n"
         D .= "Gegevens: " Opslag.Hoofdmap() "`n"

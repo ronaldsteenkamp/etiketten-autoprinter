@@ -75,22 +75,109 @@ class Ph {
         }
     }
 
-    static JabPropsAan() {
-        try Inhoud := FileRead(EnvGet("USERPROFILE") "\.accessibility.properties")
+    ; Het instellingenbestand van de Java Access Bridge. Java leest het uit
+    ; zijn eigen gebruikersmap (user.home); dat is normaal %USERPROFILE%, maar
+    ; Pharmacom kan een andere map meegeven (-Duser.home=...). Dan ook daar.
+    static PropsBestanden() {
+        Lijst := [EnvGet("USERPROFILE") "\.accessibility.properties"]
+        if (Thuis := this.JavaThuis()) != "" && Thuis != EnvGet("USERPROFILE")
+            Lijst.Push(Thuis "\.accessibility.properties")
+        return Lijst
+    }
+
+    static JabPropsAan(Pad := "") {
+        if Pad = "" {
+            for Bestand in this.PropsBestanden()
+                if !this.JabPropsAan(Bestand)
+                    return false
+            return true
+        }
+        try Inhoud := FileRead(Pad)
         catch
             return false
         return RegExMatch(Inhoud, "m)^\s*assistive_technologies\s*=.*AccessBridge") > 0
     }
 
-    ; Zet de Java Access Bridge aan (jabswitch, of het instellingenbestand zelf)
+    ; Zet de Java Access Bridge aan (jabswitch, of het instellingenbestand zelf).
+    ; Staat hij al aan, dan wordt niets herschreven: de wijzigingsdatum van het
+    ; bestand laat dan zien wanneer hij aangezet is (zie KoppelingOnderzoek).
     static KoppelingInschakelen() {
         if this.JreBin = ""
             this.Verbind()
-        if this.JreBin != "" && FileExist(this.JreBin "\jabswitch.exe")
-            try RunWait '"' this.JreBin '\jabswitch.exe" -enable', , "Hide"
-        if !this.JabPropsAan()
-            try FileAppend "`nassistive_technologies=com.sun.java.accessibility.AccessBridge`nscreen_magnifier_present=true`n", EnvGet("USERPROFILE") "\.accessibility.properties"
+        if this.JabPropsAan()
+            return true
+        if this.JreBin != "" && FileExist(this.JreBin "\jabswitch.exe") {
+            try {
+                Code := RunWait('"' this.JreBin '\jabswitch.exe" -enable', , "Hide")
+                Log("  jabswitch.exe -enable: exitcode " Code)
+            } catch as e
+                Log("  jabswitch.exe kon niet gestart worden: " e.Message)
+        } else
+            Log("  geen jabswitch.exe in de Java-map van Pharmacom")
+        for Bestand in this.PropsBestanden()
+            if !this.JabPropsAan(Bestand)
+                try FileAppend "`nassistive_technologies=com.sun.java.accessibility.AccessBridge`nscreen_magnifier_present=true`n", Bestand, "UTF-8-RAW"
+                catch as e
+                    Log("  " Bestand " kon niet geschreven worden: " e.Message)
         return this.JabPropsAan()
+    }
+
+    ; --- Waarom komt er geen verbinding? ------------------------------------
+    ; Gaat langs wat de app kan zien en geeft {regels: [...], oorzaak: "..."}.
+    ; Oorzaak is "" als niets bijzonders gevonden is.
+    static KoppelingOnderzoek() {
+        R := [], Oorzaak := ""
+        for Bestand in this.PropsBestanden() {
+            Tijd := FileExist(Bestand) ? FileGetTime(Bestand, "M") : ""
+            R.Push("Instellingenbestand: " Bestand ": " (Tijd = "" ? "bestaat niet" : (this.JabPropsAan(Bestand) ? "koppeling aan" : "koppeling uit") ", gewijzigd " FormatTime(Tijd, "dd-MM-yyyy HH:mm:ss")))
+        }
+        if (Thuis := this.JavaThuis()) != ""
+            R.Push("Pharmacom gebruikt een eigen gebruikersmap: " Thuis)
+        if !this.Pid || this.JreBin = "" || !WinExist(this.Win) {
+            R.Push("Pharmacom: niet gevonden")
+            return {regels: R, oorzaak: ""}
+        }
+        R.Push("Java-map: " this.JreBin)
+        Bestanden := ""
+        for Naam in ["jabswitch.exe", "WindowsAccessBridge-32.dll", "WindowsAccessBridge.dll", "WindowsAccessBridge-64.dll", "JavaAccessBridge-32.dll", "JavaAccessBridge.dll"]
+            Bestanden .= (Bestanden != "" ? ", " : "") Naam " " (FileExist(this.JreBin "\" Naam) ? "ja" : "nee")
+        R.Push("  " Bestanden)
+        try {
+            if RegExMatch(FileRead(this.JreBin "\..\release"), 'm)^JAVA_VERSION="?([^"\r\n]+)', &M)
+                R.Push("Java-versie: " M[1])
+        }
+        Bits := ProcesBits(this.Pid)
+        Start := ProcesStart(this.Pid)
+        R.Push("Pharmacom: proces " this.Pid (Bits ? ", " Bits "-bit" : "") (Start != "" ? ", gestart " FormatTime(Start, "dd-MM-yyyy HH:mm:ss") : ""))
+
+        ; Gewijzigd = laatste keer dat de koppeling in een bestand gezet is
+        Gewijzigd := ""
+        for Bestand in this.PropsBestanden()
+            if FileExist(Bestand) && (t := FileGetTime(Bestand, "M")) > Gewijzigd
+                Gewijzigd := t
+        if Bits = 64
+            Oorzaak := "Pharmacom draait op 64-bit Java. Deze app (32-bit) kan daar geen verbinding mee maken."
+        else if !FileExist(this.JreBin "\WindowsAccessBridge-32.dll") && !FileExist(this.JreBin "\WindowsAccessBridge.dll")
+            Oorzaak := "De Java van Pharmacom heeft geen Java Access Bridge (WindowsAccessBridge-32.dll ontbreekt in " this.JreBin "). Mogelijk is Pharmacom bijgewerkt met een Java zonder deze koppeling; vraag de leverancier of ICT."
+        else if !this.JabPropsAan()
+            Oorzaak := "De koppeling staat nog uit. Klik op 'Koppeling inschakelen'."
+        else if Start != "" && Gewijzigd != "" && Start < Gewijzigd
+            Oorzaak := "Pharmacom draait nog vanaf " FormatTime(Start, "HH:mm") ", van voor het inschakelen. Sluit Pharmacom helemaal af (kijk in Taakbeheer of er geen javaw.exe meer draait) en start het opnieuw."
+        else
+            Oorzaak := "Pharmacom is na het inschakelen gestart, maar Java heeft de koppeling niet geladen. Mogelijk negeert deze Java-versie het instellingenbestand of blokkeert een beleid van de ICT de koppeling."
+        R.Push("Oorzaak: " Oorzaak)
+        return {regels: R, oorzaak: Oorzaak}
+    }
+
+    ; Gebruikersmap die Pharmacom met -Duser.home meegeeft, of ""
+    static JavaThuis() {
+        static VorigePid := -1, Thuis := ""
+        if this.Pid = VorigePid
+            return Thuis
+        VorigePid := this.Pid, Thuis := ""
+        if this.Pid && RegExMatch(ProcesOpdrachtregel(this.Pid), 'i)-Duser\.home=(?:"([^"]+)"|(\S+))', &M)
+            Thuis := RTrim(M[1] != "" ? M[1] : M[2], "\")
+        return Thuis
     }
 
     static Buffer() => Jab.ZoekTabel(this.Pid, this.BufferKoppen)
@@ -529,4 +616,42 @@ class Ph {
         Log("  terugzetten mislukt")
         return false
     }
+}
+
+; --- Gegevens van een proces (voor KoppelingOnderzoek) ----------------------
+; 32 of 64 (bitness), of 0 als het niet te bepalen is
+ProcesBits(Pid) {
+    if !A_Is64bitOS
+        return 32
+    h := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", Pid, "Ptr")   ; PROCESS_QUERY_LIMITED_INFORMATION
+    if !h
+        return 0
+    Wow := 0
+    Ok := DllCall("IsWow64Process", "Ptr", h, "Int*", &Wow)
+    DllCall("CloseHandle", "Ptr", h)
+    return !Ok ? 0 : Wow ? 32 : 64
+}
+
+; Starttijd (lokale tijd, YYYYMMDDHH24MISS), of ""
+ProcesStart(Pid) {
+    h := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", Pid, "Ptr")
+    if !h
+        return ""
+    Ft := Buffer(32, 0)
+    Ok := DllCall("GetProcessTimes", "Ptr", h, "Ptr", Ft, "Ptr", Ft.Ptr + 8, "Ptr", Ft.Ptr + 16, "Ptr", Ft.Ptr + 24)
+    DllCall("CloseHandle", "Ptr", h)
+    if !Ok
+        return ""
+    Lok := Buffer(8), St := Buffer(16)
+    if !DllCall("FileTimeToLocalFileTime", "Ptr", Ft, "Ptr", Lok) || !DllCall("FileTimeToSystemTime", "Ptr", Lok, "Ptr", St)
+        return ""
+    return Format("{:04}{:02}{:02}{:02}{:02}{:02}", NumGet(St, 0, "UShort"), NumGet(St, 2, "UShort"), NumGet(St, 6, "UShort")
+        , NumGet(St, 8, "UShort"), NumGet(St, 10, "UShort"), NumGet(St, 12, "UShort"))
+}
+
+; Opdrachtregel van een proces (via WMI), of ""
+ProcesOpdrachtregel(Pid) {
+    try for p in ComObjGet("winmgmts:").ExecQuery("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" Pid)
+        return String(p.CommandLine)
+    return ""
 }
