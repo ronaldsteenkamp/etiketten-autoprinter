@@ -4,13 +4,13 @@
 # Standaard (GitHub bouwt):
 #   1. controleert dat alles vastgelegd en gepusht is
 #   2. zet de tag v<AppVersie> en pusht die; GitHub (.github\workflows\
-#      release.yml) draait dan de tests, bouwt de .exe, ondertekent hem (als
-#      SignPath is ingesteld) en maakt de release
-#   3. wacht op die bouw, downloadt de release, controleert de controlewaarde
-#      en zet de .exe met controlewaarde in de netwerkmap (reserve)
+#      release.yml) draait dan de tests, bouwt de 32- en 64-bit .exe,
+#      ondertekent ze (als SignPath is ingesteld) en maakt de release
+#   3. wacht op die bouw, downloadt de release, controleert de controlewaarden
+#      en zet beide .exe's met controlewaarde in de netwerkmap (reserve)
 #
-# Met -Lokaal (als GitHub Actions niet beschikbaar is): de geteste .exe uit
-# Bouw\ wordt hier de release (zonder ondertekening en herkomstbewijs).
+# Met -Lokaal (als GitHub Actions niet beschikbaar is): de geteste .exe's uit
+# Bouw\ worden hier de release (zonder ondertekening en herkomstbewijs).
 #
 # Nodig: GitHub CLI (gh), ingelogd met "gh auth login", en git.
 #   powershell -ExecutionPolicy Bypass -File Hulpmiddelen\maak_release.ps1 [-Lokaal]
@@ -18,6 +18,9 @@
 param([switch]$Lokaal)
 $ErrorActionPreference = "Stop"
 $Map = Split-Path $PSScriptRoot -Parent
+# De 32-bit versie heet Etiketten_autoprinter.exe, de 64-bit versie
+# Etiketten_autoprinter_64.exe (zie Update.BronNaam in src\Update.ahk)
+$Namen = @("Etiketten_autoprinter.exe", "Etiketten_autoprinter_64.exe")
 # Draagbare git/gh (zie docs\ontwikkeling.md) ook vinden als ze niet in PATH staan
 $env:Path = "$env:LOCALAPPDATA\Programs\MinGit\cmd;$env:LOCALAPPDATA\Programs\gh\bin;" + $env:Path
 foreach ($c in "git", "gh") { if (!(Get-Command $c -ErrorAction SilentlyContinue)) { throw "$c niet gevonden" } }
@@ -33,25 +36,30 @@ try {
     # versies van voor 6.10. Eerst de controlewaarde weg, zodat niemand een
     # half gekopieerde .exe installeert.
     function NaarNetwerkmap($Exe, $Hash) {
-        $Doel = Join-Path $Map "Etiketten_autoprinter.exe"
+        $Doel = Join-Path $Map (Split-Path $Exe -Leaf)
         if (Test-Path "$Doel.sha256") { [IO.File]::Delete("$Doel.sha256") }
         Copy-Item $Exe $Doel -Force
-        if ((Get-FileHash $Doel -Algorithm SHA256).Hash.ToLower() -ne $Hash) { throw "Kopie in de netwerkmap klopt niet; controlewaarde niet gezet" }
+        if ((Get-FileHash $Doel -Algorithm SHA256).Hash.ToLower() -ne $Hash) { throw "Kopie van $(Split-Path $Exe -Leaf) in de netwerkmap klopt niet; controlewaarde niet gezet" }
         [IO.File]::WriteAllText("$Doel.sha256", $Hash, (New-Object Text.UTF8Encoding $false))
-        Write-Host "Netwerkmap bijgewerkt naar $Versie."
+        Write-Host "Netwerkmap: $(Split-Path $Exe -Leaf) bijgewerkt naar $Versie."
     }
 
     if ($Lokaal) {
-        $Exe = Join-Path $Map "Bouw\Etiketten_autoprinter.exe"
-        if (!(Test-Path $Exe)) { throw "Geen $Exe. Compileer eerst naar Bouw\." }
-        $Fv = (Get-Item $Exe).VersionInfo.FileVersion
-        if ($Fv -ne $Versie -and -not $Fv.StartsWith("$Versie.")) { throw "Bouw\ bevat niet versie $Versie (maar $Fv)" }
-        $Hash = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
-        [IO.File]::WriteAllText("$Exe.sha256", $Hash, (New-Object Text.UTF8Encoding $false))
+        $Bestanden = @()
+        $Hashes = @{}
+        foreach ($n in $Namen) {
+            $Exe = Join-Path $Map "Bouw\$n"
+            if (!(Test-Path $Exe)) { throw "Geen $Exe. Compileer eerst naar Bouw\ (32-bit: AutoHotkey32.exe, 64-bit: AutoHotkey64.exe)." }
+            $Fv = (Get-Item $Exe).VersionInfo.FileVersion
+            if ($Fv -ne $Versie -and -not $Fv.StartsWith("$Versie.")) { throw "Bouw\$n bevat niet versie $Versie (maar $Fv)" }
+            $Hashes[$Exe] = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
+            [IO.File]::WriteAllText("$Exe.sha256", $Hashes[$Exe], (New-Object Text.UTF8Encoding $false))
+            $Bestanden += $Exe, "$Exe.sha256"
+        }
         & "$PSScriptRoot\release_tekst.ps1" -Versie $Versie -Uit "$env:TEMP\etiketten_notes.md"
-        gh release create $Tag $Exe "$Exe.sha256" --title "Versie $Versie" --notes-file "$env:TEMP\etiketten_notes.md"
+        gh release create $Tag @Bestanden --title "Versie $Versie" --notes-file "$env:TEMP\etiketten_notes.md"
         if ($LASTEXITCODE) { throw "gh release create mislukt" }
-        NaarNetwerkmap $Exe $Hash
+        foreach ($Exe in $Hashes.Keys) { NaarNetwerkmap $Exe $Hashes[$Exe] }
         return
     }
 
@@ -72,14 +80,18 @@ try {
     # 3. Release downloaden en in de netwerkmap zetten
     $Dl = Join-Path $env:TEMP "etiketten_release_$Versie"
     if (Test-Path $Dl) { Get-ChildItem $Dl | ForEach-Object { [IO.File]::Delete($_.FullName) } }
-    gh release download $Tag --dir $Dl --pattern "Etiketten_autoprinter.exe*" --clobber
-    $Exe = Join-Path $Dl "Etiketten_autoprinter.exe"
-    $Hash = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
-    if ($Hash -ne (Get-Content "$Exe.sha256" -Raw).Trim()) { throw "Controlewaarde van de release klopt niet" }
-    $Sig = Get-AuthenticodeSignature $Exe
-    Write-Host ("Handtekening: " + $(if ($Sig.Status -eq "Valid") { $Sig.SignerCertificate.Subject } else { "geen (" + $Sig.Status + ")" }))
-    gh attestation verify $Exe --repo (gh repo view --json nameWithOwner --jq .nameWithOwner) | Out-Null
-    Write-Host ("Herkomstbewijs: " + $(if ($LASTEXITCODE) { "NIET bevestigd" } else { "bevestigd (gebouwd door GitHub uit deze repository)" }))
-    NaarNetwerkmap $Exe $Hash
+    gh release download $Tag --dir $Dl --pattern "Etiketten_autoprinter*.exe*" --clobber
+    $Repo = gh repo view --json nameWithOwner --jq .nameWithOwner
+    foreach ($n in $Namen) {
+        $Exe = Join-Path $Dl $n
+        if (!(Test-Path $Exe)) { throw "$n ontbreekt in de release" }
+        $Hash = (Get-FileHash $Exe -Algorithm SHA256).Hash.ToLower()
+        if ($Hash -ne (Get-Content "$Exe.sha256" -Raw).Trim()) { throw "Controlewaarde van $n in de release klopt niet" }
+        $Sig = Get-AuthenticodeSignature $Exe
+        Write-Host ("$($n): handtekening " + $(if ($Sig.Status -eq "Valid") { $Sig.SignerCertificate.Subject } else { "geen (" + $Sig.Status + ")" }))
+        gh attestation verify $Exe --repo $Repo | Out-Null
+        Write-Host ("$($n): herkomstbewijs " + $(if ($LASTEXITCODE) { "NIET bevestigd" } else { "bevestigd (gebouwd door GitHub uit deze repository)" }))
+        NaarNetwerkmap $Exe $Hash
+    }
     Write-Host "Klaar: release $Tag staat op GitHub en in de netwerkmap."
 } finally { Pop-Location }

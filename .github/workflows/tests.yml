@@ -1,4 +1,5 @@
-# Unit-tests bij elke push en pull request (Windows, AutoHotkey v2 32-bit)
+# Unit-tests bij elke push en pull request (Windows, AutoHotkey v2 32- en 64-bit:
+# de app bestaat in beide versies, zie release.yml)
 name: Tests
 
 on:
@@ -12,6 +13,9 @@ permissions:
 jobs:
   tests:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        ahk: [AutoHotkey32.exe, AutoHotkey64.exe]
     steps:
       # Actions vastgepind op een commit (niet op een tag die kan verschuiven)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,10 +31,10 @@ jobs:
       - name: Script controleren (syntax)
         shell: pwsh
         run: |
-          $p = Start-Process "$env:RUNNER_TEMP\ahk\AutoHotkey32.exe" -ArgumentList '/ErrorStdOut /Validate Etiketten_autoprinter.ahk' -PassThru -Wait -NoNewWindow -RedirectStandardError val.txt
+          $p = Start-Process "$env:RUNNER_TEMP\ahk\${{ matrix.ahk }}" -ArgumentList '/ErrorStdOut /Validate Etiketten_autoprinter.ahk' -PassThru -Wait -NoNewWindow -RedirectStandardError val.txt
           Get-Content val.txt
           if ($p.ExitCode -ne 0) { exit 1 }
 
       - name: Unit-tests
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File tests\alle_tests.ps1 -Ahk "$env:RUNNER_TEMP\ahk\AutoHotkey32.exe"
+        run: powershell -ExecutionPolicy Bypass -File tests\alle_tests.ps1 -Ahk "$env:RUNNER_TEMP\ahk\${{ matrix.ahk }}"

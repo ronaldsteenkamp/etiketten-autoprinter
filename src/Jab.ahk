@@ -25,11 +25,17 @@ class Jab {
     ; Wordt aangeroepen (met het vm-nummer) als een Java-programma afsluit
     static BijAfsluiten := ""
 
-    ; Eerst de moderne (-32) variant, dan de oude. True als Hwnd bereikbaar is.
+    ; De bridge-DLL's die deze app kan laden: dezelfde bitness als de app.
+    ; 32-bit: eerst de moderne (-32) variant, dan de oude. 64-bit Java heeft
+    ; alleen de -64 variant. Bij -32 en -64 is een Java-object 64-bit (Int64),
+    ; bij de oude 32-bit DLL een pointer.
+    static Dlls => A_PtrSize = 8 ? ["WindowsAccessBridge-64.dll"] : ["WindowsAccessBridge-32.dll", "WindowsAccessBridge.dll"]
+
+    ; True als Hwnd bereikbaar is.
     static Koppel(Hwnd, JreMap) {
         if this.f && this.IsJava(Hwnd)
             return true
-        for i, Dll in ["WindowsAccessBridge-32.dll", "WindowsAccessBridge.dll"] {
+        for i, Dll in this.Dlls {
             if !this.geladen.Has(Dll) {
                 Pad := JreMap "\" Dll
                 if !FileExist(Pad)
@@ -37,7 +43,8 @@ class Jab {
                 h := DllCall("LoadLibrary", "Str", Pad, "Ptr")
                 if !h
                     continue
-                v := {naam: Dll, js: i = 1 ? 8 : 4, jt: i = 1 ? "Int64" : "Ptr", f: Map()}
+                Oud := Dll = "WindowsAccessBridge.dll"
+                v := {naam: Dll, js: Oud ? 4 : 8, jt: Oud ? "Ptr" : "Int64", f: Map()}
                 for Fn in this.Functies
                     v.f[Fn] := DllCall("GetProcAddress", "Ptr", h, "AStr", Fn, "Ptr")
                 this.geladen[Dll] := v

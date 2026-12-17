@@ -11,7 +11,7 @@ updatemap kan vervangen, kan code laten draaien op alle apotheek-pc's.
 
 | Map | Inhoud | Lezen | Schrijven |
 |---|---|---|---|
-| **Updatemap** (bijv. `\\server\apps\Etiketten autoprinter`) | `Etiketten_autoprinter.exe` + `.sha256`, de gedeelde `Etiketten_autoprinter.ini` (planning, groepen, opties) | apotheekmedewerkers | de `.exe`/`.sha256`: alleen de beheerder. De `.ini`: apotheekmedewerkers (de app schrijft er planning en opties in) |
+| **Updatemap** (bijv. `\\server\apps\Etiketten autoprinter`) | `Etiketten_autoprinter.exe` en `Etiketten_autoprinter_64.exe`, elk met `.sha256`, de gedeelde `Etiketten_autoprinter.ini` (planning, groepen, opties) | apotheekmedewerkers | de `.exe`/`.sha256`: alleen de beheerder. De `.ini`: apotheekmedewerkers (de app schrijft er planning en opties in) |
 | **Datamap** (bijv. `\\server\apotheek\Etiketten autoprinter gegevens`) | `Gegevens\Log`, `Gegevens\Geprint` (register + claims), `Gegevens\Computers`, `Rapporten` | alleen apotheekmedewerkers | alleen apotheekmedewerkers |
 | **Lokaal** (`%LOCALAPPDATA%\Etiketten autoprinter`) | de geïnstalleerde app, eigen `.ini` met alleen `[Update] Map` en `[Opslag] Map`, WebView2-cache | de gebruiker | de gebruiker |
 
@@ -47,7 +47,7 @@ in **Diagnose**.
 ## 2. Nodig op elke werkplek
 
 - Windows 10/11 met de **WebView2 Runtime** (zit standaard in Windows).
-- Pharmacom (32-bit Java) met de **Java Access Bridge** aan: in de app *Koppeling
+- Pharmacom (32- of 64-bit Java; de app heeft voor elk een eigen versie en kiest zelf) met de **Java Access Bridge** aan: in de app *Koppeling
   inschakelen* (draait `jabswitch -enable` uit de Java-map van Pharmacom), daarna
   Pharmacom opnieuw starten.
 - **PowerShell** mag starten: de app controleert daarmee de digitale handtekening

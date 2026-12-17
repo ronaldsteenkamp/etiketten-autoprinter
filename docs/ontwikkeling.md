@@ -18,10 +18,10 @@ Gebruik: [LEESMIJ.md](../LEESMIJ.md). Beheer: [beheer.md](beheer.md).
 | `src\Systeem.ahk` | Vergrendeling, geen slaapstand, waakhond, geheugen van Pharmacom |
 | `src\Regels.ahk` | Beslisregels zonder Pharmacom: soort in de lijst, regel kiezen, Pat.nr in het dossier, sortering (los getest) |
 | `tests\*.ahk`, `tests\alle_tests.ps1` | Unit-tests: hulpfuncties (`Eenheid`), planning, updates, ronde na een onverwachte fout (`Ronde`), register, claims en het slot op de ini (`Register`), beslisregels (`Regels`) |
-| `src\lib\` | WebView2-bibliotheek van thqby (MIT-licentie) met de 32-bit WebView2Loader.dll; versies en controlewaarden in `src\lib\HERKOMST.md` |
+| `src\lib\` | WebView2-bibliotheek van thqby (MIT-licentie) met de 32- en 64-bit WebView2Loader.dll; versies en controlewaarden in `src\lib\HERKOMST.md` |
 | `docs\` | Beheer (`beheer.md`), inrichten voor de ICT (`ICT.md`), deze uitleg (`ontwikkeling.md`) |
 | `review\` | Een eerdere review (v6.13) met proeven en testvoorstellen |
-| `Etiketten_autoprinter.exe` | De app (32-bit, moet 32-bit blijven: Pharmacom draait op 32-bit Java) |
+| `Etiketten_autoprinter.exe`, `Etiketten_autoprinter_64.exe` | De app, 32- en 64-bit. De koppeling werkt alleen met dezelfde bitness als de Java van Pharmacom; de app ziet dat zelf en biedt de passende versie aan (op de computer heet hij altijd `Etiketten_autoprinter.exe`) |
 | `Etiketten_autoprinter.ico` | Pictogram |
 | `ui\venster.html`, `ui\icoon.png` | De interface (HTML/CSS in WebView2, de Edge-browser van Windows); wordt in de .exe meegenomen, dus na een wijziging opnieuw compileren |
 | `Etiketten_autoprinter.ini` | Instellingen (opties, wachttijden, updatemap) |
@@ -34,10 +34,11 @@ Gebruik: [LEESMIJ.md](../LEESMIJ.md). Beheer: [beheer.md](beheer.md).
 
 ## Compileren
 
-Nodig: AutoHotkey **v2** (32-bit) en Ahk2Exe 1.1.37 of nieuwer.
+Nodig: AutoHotkey **v2** (de zip bevat de 32- en de 64-bit versie) en Ahk2Exe 1.1.37 of nieuwer.
 
 ```
 Ahk2Exe.exe /in "Etiketten_autoprinter.ahk" /out "Bouw\Etiketten_autoprinter.exe" /base "<map van AutoHotkey v2>\AutoHotkey32.exe"
+Ahk2Exe.exe /in "Etiketten_autoprinter.ahk" /out "Bouw\Etiketten_autoprinter_64.exe" /base "<map van AutoHotkey v2>\AutoHotkey64.exe"
 ```
 Compileer naar **`Bouw\`**, niet direct in deze map: deze map is ook de updatemap.
 Staat hier een nieuwere .exe zonder passende controlewaarde, dan weigeren de andere
@@ -46,7 +47,11 @@ nep-Pharmacom, die `Bouw\` gebruikt als daar een .exe staat), kopieer hem daarna
 deze map en zet de controlewaarde (`Etiketten_autoprinter.exe.sha256`, SHA-256 in kleine
 letters) ernaast. `Hulpmiddelen\maak_release.ps1` maakt die controlewaarde in `Bouw\`
 al aan; dan kun je beide bestanden kopiëren.
-Gebruik altijd de **32-bit** base (`AutoHotkey32.exe`): Pharmacom draait op 32-bit Java.
+De 32-bit .exe (base `AutoHotkey32.exe`) is voor Pharmacom met 32-bit Java en laadt
+`WindowsAccessBridge-32.dll`; de 64-bit .exe (base `AutoHotkey64.exe`) is voor Pharmacom
+met 64-bit Java (zoals Java 21 van PharmaPartners) en laadt `WindowsAccessBridge-64.dll`.
+Een app met de verkeerde bitness meldt *Verkeerde versie* en biedt de andere versie aan
+(`Update.Controleer`, zelfde versienummer telt dan ook).
 De pagina, het pictogram en de WebView2Loader.dll worden in de .exe meegenomen.
 De app heeft de WebView2 Runtime nodig; die zit standaard in Windows 10/11.
 
@@ -102,7 +107,9 @@ GitHub is de **eerste bron** voor nieuwe versies. De repository staat in
 GitHub=eigenaar/naam`. Bij het starten kijkt de app naar de nieuwste release op GitHub
 (`api.github.com/repos/<repo>/releases/latest`). Alleen als GitHub niet bereikbaar is
 (of niet ingesteld), kijkt hij in de updatemap (netwerkmap) als reserve. Een release moet twee bestanden
-hebben: `Etiketten_autoprinter.exe` en `Etiketten_autoprinter.exe.sha256`. De
+hebben: `Etiketten_autoprinter.exe` en `Etiketten_autoprinter.exe.sha256` (32-bit), en
+voor de 64-bit versie `Etiketten_autoprinter_64.exe` met `.sha256`. Welke de app neemt,
+hangt af van de bitness van de Java van Pharmacom (laatst bekende, per computer). De
 download komt in `%TEMP%\Etiketten autoprinter download` en wordt net zo
 gecontroleerd als bij de updatemap. Downloaden gebruikt de proxy-instellingen van
 Windows. Is GitHub niet bereikbaar, dan staat dat alleen in het log.
@@ -115,7 +122,7 @@ Windows. Is GitHub niet bereikbaar, dan staat dat alleen in het log.
 2. `powershell -ExecutionPolicy Bypass -File Hulpmiddelen\maak_release.ps1`:
    zet de tag `v<AppVersie>` en pusht die. GitHub (`.github\workflows\release.yml`)
    controleert dat tag en versie gelijk zijn, draait de tests, compileert met
-   AutoHotkey 2.0.26 (32-bit) en Ahk2Exe 1.1.37.02, ondertekent (als SignPath is
+   AutoHotkey 2.0.26 (32- en 64-bit) en Ahk2Exe 1.1.37.02, ondertekent (als SignPath is
    ingesteld, zie hieronder), maakt de controlewaarde en een **herkomstbewijs**
    (build provenance attestation) en publiceert de release met de tekst uit
    `src\Wijzigingen.ahk` (`Hulpmiddelen\release_tekst.ps1`).

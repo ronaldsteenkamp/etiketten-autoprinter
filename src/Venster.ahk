@@ -21,7 +21,11 @@ class Venster {
         try DirCreate UiMap
         FileInstall "ui\venster.html", UiMap "\venster.html", 1
         FileInstall "ui\icoon.png", UiMap "\icoon.png", 1
-        FileInstall "src\lib\WebView2\32bit\WebView2Loader.dll", Map_ "\WebView2Loader.dll", 1
+        ; De DLL moet dezelfde bitness hebben als de app (beide zitten in de .exe)
+        if A_PtrSize = 8
+            FileInstall "src\lib\WebView2\64bit\WebView2Loader.dll", Map_ "\WebView2Loader.dll", 1
+        else
+            FileInstall "src\lib\WebView2\32bit\WebView2Loader.dll", Map_ "\WebView2Loader.dll", 1
 
         g := Gui("-Caption", AppTitel)
         g.BackColor := "EEF2F7"
@@ -167,8 +171,8 @@ class Venster {
         if St = this.VerbStatus
             return St
         this.VerbStatus := St
-        Tx := Map("ok", "Verbonden met Pharmacom", "jab", "Koppeling staat uit", "64bit", "Verkeerde versie (64-bit)", "geen", "Pharmacom niet gevonden")[St]
-        this.Verbinding(Map("ok", "ok", "jab", "warn", "64bit", "err", "geen", "off")[St], Tx)
+        Tx := Map("ok", "Verbonden met Pharmacom", "jab", "Koppeling staat uit", "bits", "Verkeerde versie (" Ph.AppBits "-bit)", "geen", "Pharmacom niet gevonden")[St]
+        this.Verbinding(Map("ok", "ok", "jab", "warn", "bits", "err", "geen", "off")[St], Tx)
         this.ToonKnop("start", St != "jab")
         this.ToonKnop("proef", St != "jab")
         this.ToonKnop("koppel", St = "jab")
@@ -179,8 +183,11 @@ class Venster {
             this.Status("fout", Ph.JabPropsAan()
                 ? "De koppeling is ingeschakeld, maar Pharmacom moet nog opnieuw gestart worden. Sluit Pharmacom helemaal af en open het opnieuw."
                 : "De koppeling met Pharmacom (Java Access Bridge) staat nog uit. Klik op 'Koppeling inschakelen' en start Pharmacom daarna opnieuw.")
-        else if St = "64bit"
-            this.Status("fout", "Deze app moet als 32-bit programma gecompileerd worden (Ahk2Exe: base AutoHotkey32.exe).")
+        else if St = "bits" {
+            this.Status("fout", "Pharmacom draait op " Ph.Bits "-bit Java en dit is de " Ph.AppBits "-bit versie van de app. De " Ph.Bits "-bit versie wordt aangeboden.")
+            ; De passende versie aanbieden (zie Update.Controleer)
+            SetTimer () => Update.Controleer(false), -1000
+        }
         else
             this.Status("fout", "Pharmacom is niet geopend. Open Pharmacom met het scherm Aanschrijfbuffer.")
         Log("Verbinding: " Tx)

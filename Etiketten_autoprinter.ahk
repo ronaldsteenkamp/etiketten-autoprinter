@@ -1,4 +1,4 @@
-﻿#Requires AutoHotkey v2.0 32-bit
+﻿#Requires AutoHotkey v2.0   ; 32- of 64-bit: zelfde bitness als de Java van Pharmacom
 #SingleInstance Off      ; zie EnkeleInstantie (de waakhond is dezelfde .exe)
 Persistent
 SendMode "Input"
@@ -12,7 +12,9 @@ A_MaxHotkeysPerInterval := 1000
 ;@Ahk2Exe-SetCopyright Ronald Steenkamp
 
 ; =====================================================================
-; Etiketten autoprinter voor Pharmacom  (AutoHotkey v2, 32-bit)
+; Etiketten autoprinter voor Pharmacom  (AutoHotkey v2; een 32-bit en een
+; 64-bit versie, want de koppeling werkt alleen met dezelfde bitness als de
+; Java van Pharmacom. De app biedt zelf de passende versie aan.)
 ;
 ; De app leest Pharmacom zelf uit via de Java Access Bridge (de
 ; toegankelijkheidskoppeling van Java). Er wordt nergens gegokt:
@@ -49,7 +51,7 @@ global AppTitel := "Etiketten autoprinter"
 global AppMaker := "Ronald Steenkamp"          ; credits (Over-venster)
 global AppContact := "rsteenkamp@benu.nl"      ; vragen en verbetervoorstellen
 global AppGitHub := "ronaldsteenkamp/etiketten-autoprinter"                        ; GitHub-repository voor updates ("eigenaar/naam"); leeg = alleen de updatemap
-global AppVersie := "6.19"
+global AppVersie := "6.20"
 ;@Ahk2Exe-Let U_Versie = %A_PriorLine~U)^.*"(.+)".*$~$1%
 ;@Ahk2Exe-SetVersion %U_Versie%.0.0
 ; Ahk2Exe neemt het versienummer over uit de AppVersie-regel (de Let-regel

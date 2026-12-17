@@ -56,16 +56,25 @@ jobs:
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File tests\alle_tests.ps1 -Ahk "$env:RUNNER_TEMP\ahk\AutoHotkey32.exe"
 
-      - name: Compileren (32-bit)
+      - name: Unit-tests (64-bit)
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File tests\alle_tests.ps1 -Ahk "$env:RUNNER_TEMP\ahk\AutoHotkey64.exe"
+
+      # Twee versies: de koppeling werkt alleen met dezelfde bitness als de
+      # Java van Pharmacom. De 32-bit versie heet Etiketten_autoprinter.exe
+      # (zoals altijd), de 64-bit versie Etiketten_autoprinter_64.exe.
+      - name: Compileren (32- en 64-bit)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force Bouw | Out-Null
-          $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in Etiketten_autoprinter.ahk /out Bouw\Etiketten_autoprinter.exe /base `"$env:RUNNER_TEMP\ahk\AutoHotkey32.exe`" /silent verbose" -PassThru -Wait -NoNewWindow
-          if ($p.ExitCode -ne 0 -or !(Test-Path Bouw\Etiketten_autoprinter.exe)) { Write-Error "Compileren mislukt"; exit 1 }
-          $v = (Get-Item Bouw\Etiketten_autoprinter.exe).VersionInfo.FileVersion
-          Write-Host "Gebouwd: versie $v"
           $w = "${{ steps.versie.outputs.versie }}"
-          if ($v -ne $w -and -not $v.StartsWith("$w.")) { Write-Error "Versie in de .exe ($v) klopt niet bij $w"; exit 1 }
+          foreach ($b in @(@{ base = "AutoHotkey32.exe"; uit = "Etiketten_autoprinter.exe" }, @{ base = "AutoHotkey64.exe"; uit = "Etiketten_autoprinter_64.exe" })) {
+            $p = Start-Process "$env:RUNNER_TEMP\ahk2exe\Ahk2Exe.exe" -ArgumentList "/in Etiketten_autoprinter.ahk /out Bouw\$($b.uit) /base `"$env:RUNNER_TEMP\ahk\$($b.base)`" /silent verbose" -PassThru -Wait -NoNewWindow
+            if ($p.ExitCode -ne 0 -or !(Test-Path "Bouw\$($b.uit)")) { Write-Error "Compileren van $($b.uit) mislukt"; exit 1 }
+            $v = (Get-Item "Bouw\$($b.uit)").VersionInfo.FileVersion
+            Write-Host "Gebouwd: $($b.uit) versie $v"
+            if ($v -ne $w -and -not $v.StartsWith("$w.")) { Write-Error "Versie in $($b.uit) ($v) klopt niet bij $w"; exit 1 }
+          }
 
       - name: Niet-ondertekende versie bewaren (voor SignPath)
         if: env.SIGNPATH_TOKEN != ''
@@ -73,7 +82,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onondertekend
-          path: Bouw/Etiketten_autoprinter.exe
+          path: |
+            Bouw/Etiketten_autoprinter.exe
+            Bouw/Etiketten_autoprinter_64.exe
 
       - name: Ondertekenen via SignPath
         if: env.SIGNPATH_TOKEN != ''
@@ -91,23 +102,29 @@ jobs:
         if: env.SIGNPATH_TOKEN != ''
         shell: pwsh
         run: |
-          $s = Get-ChildItem Ondertekend -Recurse -Filter Etiketten_autoprinter.exe | Select-Object -First 1
-          if (!$s) { Write-Error "Geen ondertekende .exe ontvangen"; exit 1 }
-          Copy-Item $s.FullName Bouw\Etiketten_autoprinter.exe -Force
-          $sig = Get-AuthenticodeSignature Bouw\Etiketten_autoprinter.exe
-          Write-Host "Handtekening: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          foreach ($n in @("Etiketten_autoprinter.exe", "Etiketten_autoprinter_64.exe")) {
+            $s = Get-ChildItem Ondertekend -Recurse -Filter $n | Select-Object -First 1
+            if (!$s) { Write-Error "Geen ondertekende $n ontvangen"; exit 1 }
+            Copy-Item $s.FullName "Bouw\$n" -Force
+            $sig = Get-AuthenticodeSignature "Bouw\$n"
+            Write-Host "Handtekening $($n): $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
 
-      - name: Controlewaarde
+      - name: Controlewaarden
         shell: pwsh
         run: |
-          $h = (Get-FileHash Bouw\Etiketten_autoprinter.exe -Algorithm SHA256).Hash.ToLower()
-          [IO.File]::WriteAllText("$PWD\Bouw\Etiketten_autoprinter.exe.sha256", $h, (New-Object Text.UTF8Encoding $false))
-          Write-Host "SHA-256: $h"
+          foreach ($n in @("Etiketten_autoprinter.exe", "Etiketten_autoprinter_64.exe")) {
+            $h = (Get-FileHash "Bouw\$n" -Algorithm SHA256).Hash.ToLower()
+            [IO.File]::WriteAllText("$PWD\Bouw\$n.sha256", $h, (New-Object Text.UTF8Encoding $false))
+            Write-Host "SHA-256 $($n): $h"
+          }
 
       - name: Herkomstbewijs (attestation)
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: Bouw/Etiketten_autoprinter.exe
+          subject-path: |
+            Bouw/Etiketten_autoprinter.exe
+            Bouw/Etiketten_autoprinter_64.exe
 
       - name: Release maken
         shell: pwsh
@@ -116,4 +133,4 @@ jobs:
         run: |
           $v = "${{ steps.versie.outputs.versie }}"
           powershell -ExecutionPolicy Bypass -File Hulpmiddelen\release_tekst.ps1 -Versie $v -Uit notes.md
-          gh release create "v$v" Bouw\Etiketten_autoprinter.exe Bouw\Etiketten_autoprinter.exe.sha256 --title "Versie $v" --notes-file notes.md
+          gh release create "v$v" Bouw\Etiketten_autoprinter.exe Bouw\Etiketten_autoprinter.exe.sha256 Bouw\Etiketten_autoprinter_64.exe Bouw\Etiketten_autoprinter_64.exe.sha256 --title "Versie $v" --notes-file notes.md

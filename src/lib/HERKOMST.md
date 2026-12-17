@@ -9,12 +9,14 @@ lijst bij als je een bestand vervangt, en controleer dan de controlewaarde.
 | `Promise.ahk` | 1.0.10 (09-01-2025) | thqby, ahk2_lib | MIT | `9369562490fb509943b93fd603fa553c42347f5fbd108dacc6079ea7759a4c30` |
 | `ComVar.ahk` | geen versienummer in het bestand | thqby, ahk2_lib | MIT | `4102d3bfc358b17565547aee155214367f7ea8110db1d81ccde6398054ab3215` |
 | `WebView2\32bit\WebView2Loader.dll` | 1.0.3595.46 | Microsoft, NuGet-pakket [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2/) (`build\native\x86`) | Microsoft (zie het NuGet-pakket) | `88a23a619ee7f2f4d2e476533aeb59b6fef917baa3eecf369a1c14f7446c649c` |
+| `WebView2\64bit\WebView2Loader.dll` | 1.0.3595.46 | Microsoft, NuGet-pakket [Microsoft.Web.WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2/) (`build\native\x64`) | Microsoft (zie het NuGet-pakket) | `bf2fefaff7fd4775ea1e07328cc3142721943948f16d261fb82cbd978b7f99e2` |
 
 Controleren (PowerShell, in `src\lib`):
 
 ```
-Get-FileHash WebView2\WebView2.ahk, Promise.ahk, ComVar.ahk, WebView2\32bit\WebView2Loader.dll | Select Hash, Path
+Get-FileHash WebView2\WebView2.ahk, Promise.ahk, ComVar.ahk, WebView2\32bit\WebView2Loader.dll, WebView2\64bit\WebView2Loader.dll | Select Hash, Path
 ```
 
-De app moet 32-bit blijven (Pharmacom draait op 32-bit Java), dus alleen de 32-bit
-`WebView2Loader.dll`.
+De app bestaat in een 32-bit en een 64-bit versie (zelfde bitness als de Java van
+Pharmacom), dus beide `WebView2Loader.dll`'s. Beide komen in elke .exe; de app
+pakt de DLL die bij hem past.

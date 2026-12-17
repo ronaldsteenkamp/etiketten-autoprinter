@@ -24,8 +24,25 @@ class Ph {
     ; Label rechtsonder, bijv. "AN - RS - 183": eerste deel = ingelogde apotheek
     static ApotheekPatroon := "^\s*([A-Za-z0-9]{1,4})\s*-\s*\S+\s*-\s*\S+\s*$"
 
+    ; Bitness van de Java van Pharmacom (32 of 64; 0 = onbekend), per proces
+    ; onthouden. De laatst bekende staat ook in de toestand van deze computer:
+    ; updates kiezen daarmee de 32- of 64-bit versie van de app.
+    static Bits := 0, BitsPid := 0
+    static AppBits := A_PtrSize * 8
+
+    static LeesBits() {
+        if this.BitsPid != this.Pid {
+            this.BitsPid := this.Pid
+            this.Bits := ProcesBits(this.Pid)
+            if this.Bits && this.Bits != Staat.Lees("App", "PharmacomBits", "")
+                Staat.Schrijf(this.Bits, "App", "PharmacomBits")
+        }
+        return this.Bits
+    }
+
     ; Zoekt Pharmacom en maakt verbinding. Geeft de status terug:
-    ; "ok", "jab" (koppeling uit), "64bit" of "geen".
+    ; "ok", "jab" (koppeling uit), "bits" (Pharmacom heeft de andere bitness
+    ; dan deze app) of "geen".
     static Verbind() {
         Hwnd := WinExist(this.Win)
         if !Hwnd {
@@ -41,10 +58,11 @@ class Ph {
             this.Verbonden := false
             return "geen"
         }
-        if A_PtrSize = 8 {
-            ; Pharmacom draait op 32-bit Java; de koppeling werkt alleen vanuit 32-bit
+        ; De koppeling werkt alleen met een app van dezelfde bitness als de Java
+        ; van Pharmacom (de bridge-DLL moet in deze app geladen worden)
+        if (B := this.LeesBits()) && B != this.AppBits {
             this.Verbonden := false
-            return "64bit"
+            return "bits"
         }
         this.Verbonden := Jab.Koppel(Hwnd, this.JreBin)
         if this.Verbonden && this.VmHwnd != Hwnd {
@@ -157,10 +175,13 @@ class Ph {
         for Bestand in this.PropsBestanden()
             if FileExist(Bestand) && (t := FileGetTime(Bestand, "M")) != "" && (Gewijzigd = "" || t > Gewijzigd)
                 Gewijzigd := t
-        if Bits = 64
-            Oorzaak := "Pharmacom draait op 64-bit Java. Deze app (32-bit) kan daar geen verbinding mee maken."
-        else if !FileExist(this.JreBin "\WindowsAccessBridge-32.dll") && !FileExist(this.JreBin "\WindowsAccessBridge.dll")
-            Oorzaak := "De Java van Pharmacom heeft geen Java Access Bridge (WindowsAccessBridge-32.dll ontbreekt in " this.JreBin "). Mogelijk is Pharmacom bijgewerkt met een Java zonder deze koppeling; vraag de leverancier of ICT."
+        DllAanwezig := false
+        for Naam in Jab.Dlls
+            DllAanwezig := DllAanwezig || FileExist(this.JreBin "\" Naam)
+        if Bits && Bits != this.AppBits
+            Oorzaak := "Pharmacom draait op " Bits "-bit Java. Deze app is de " this.AppBits "-bit versie en kan daar geen verbinding mee maken. Werk de app bij: hij biedt dan de " Bits "-bit versie aan."
+        else if !DllAanwezig
+            Oorzaak := "De Java van Pharmacom heeft geen Java Access Bridge (" Jab.Dlls[1] " ontbreekt in " this.JreBin "). Mogelijk is Pharmacom bijgewerkt met een Java zonder deze koppeling; vraag de leverancier of ICT."
         else if !this.JabPropsAan()
             Oorzaak := "De koppeling staat nog uit. Klik op 'Koppeling inschakelen'."
         else if Start != "" && Gewijzigd != "" && Start < Gewijzigd

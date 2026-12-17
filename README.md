@@ -13,7 +13,9 @@ de etiketten.
 ## Installeren
 
 1. Download `Etiketten_autoprinter.exe` bij de nieuwste
-   [release](../../releases/latest).
+   [release](../../releases/latest). Draait Pharmacom op 64-bit Java (zoals Java 21),
+   neem dan `Etiketten_autoprinter_64.exe`. Weet je het niet, neem de eerste: de app
+   ziet zelf welke versie nodig is en biedt die aan.
 2. Start hem. Windows kan waarschuwen omdat het bestand van internet komt: kies
    *Meer informatie* → *Toch uitvoeren* (of laat je ICT het bestand vrijgeven).
 3. Kies **Op deze computer installeren**. De app komt in
@@ -37,7 +39,7 @@ versie en de foutcodes al ingevuld (nooit patiëntgegevens). Je kunt ook direct 
 Uitleg over gebruik, planning, foutcodes, instellingen en onderhoud staat in
 [LEESMIJ.md](LEESMIJ.md).
 
-Nodig: Windows 10/11, Pharmacom (32-bit Java), de WebView2 Runtime (zit in Windows).
+Nodig: Windows 10/11, Pharmacom (32- of 64-bit Java), de WebView2 Runtime (zit in Windows).
 
 Licentie: [MIT](LICENSE).
 

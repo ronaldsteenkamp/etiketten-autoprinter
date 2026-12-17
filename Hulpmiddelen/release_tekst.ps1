@@ -12,6 +12,6 @@ if ($m.Success) {
     $Regels = [regex]::Matches($m.Groups[1].Value, '"((?:[^"]|"")*)"') | ForEach-Object { "- " + $_.Groups[1].Value.Replace('""', '"') }
     $Tekst = ($Regels -join "`n")
 }
-$Tekst += "`n`n**Installeren:** download ``Etiketten_autoprinter.exe``, start hem en kies *Op deze computer installeren*. Bestaande installaties bieden deze versie vanzelf aan. Zie de [README](../../#readme)."
-$Tekst += "`n`nControlewaarde (SHA-256): zie ``Etiketten_autoprinter.exe.sha256``."
+$Tekst += "`n`n**Installeren:** download ``Etiketten_autoprinter.exe`` (Pharmacom met 32-bit Java) of ``Etiketten_autoprinter_64.exe`` (Pharmacom met 64-bit Java), start hem en kies *Op deze computer installeren*. Weet je het niet? Neem de 32-bit versie: de app ziet zelf welke versie Pharmacom nodig heeft en biedt die aan. Bestaande installaties bieden deze versie vanzelf aan. Zie de [README](../../#readme)."
+$Tekst += "`n`nControlewaarden (SHA-256): zie de ``.sha256``-bestanden."
 [IO.File]::WriteAllText($Uit, $Tekst, (New-Object Text.UTF8Encoding $false))

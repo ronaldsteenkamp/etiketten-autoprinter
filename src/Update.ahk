@@ -51,7 +51,22 @@ class Opstart {
 }
 
 class Update {
+    ; Naam van de geïnstalleerde .exe (32- en 64-bit heten op de computer gelijk)
     static ExeNaam := "Etiketten_autoprinter.exe"
+
+    ; Naam van de .exe in een release en in de updatemap: de 64-bit versie
+    ; heet daar Etiketten_autoprinter_64.exe
+    static BronNaam(Bits) => Bits = 64 ? "Etiketten_autoprinter_64.exe" : this.ExeNaam
+
+    ; Welke versie deze computer nodig heeft: dezelfde bitness als de Java van
+    ; Pharmacom (laatst bekende), anders die van deze app
+    static Bits {
+        get {
+            B := Ph.Bits ? Ph.Bits : Staat.Lees("App", "PharmacomBits", "")
+            return B = 32 || B = 64 ? Integer(B) : Ph.AppBits
+        }
+    }
+    static Wissel => this.Bits != Ph.AppBits
 
     ; GitHub-repository met releases ("eigenaar/naam"): AppGitHub in de app,
     ; of [Update] GitHub= in de ini. Leeg = alleen de updatemap.
@@ -84,50 +99,62 @@ class Update {
         ; en dan weigeren de lokaal geïnstalleerde computers de update. Die map
         ; werkt de beheerder bij (maak_release.ps1 + kopiëren).
         VanafMap := this.OpNetwerk() && (Inst.UpdateMap = "" || Inst.UpdateMap = A_ScriptDir)
+        ; Heeft Pharmacom de andere bitness dan deze app, dan telt dezelfde
+        ; versie ook: de app wisselt dan naar de passende (32/64-bit) versie
+        Bits := this.Bits, Wissel := this.Wissel
+        Naam := this.BronNaam(Bits)
+        Beter := (v) => VersieNummer(v) > VersieNummer(AppVersie) || Wissel && VersieNummer(v) = VersieNummer(AppVersie)
         if this.GitHub != "" && !VanafMap {
-            Release := this.GitHubNieuwste()
+            Release := this.GitHubNieuwste(Naam)
             GitHubWeg := !IsObject(Release)
-            if IsObject(Release) && VersieNummer(Release.versie) > VersieNummer(AppVersie)
+            if IsObject(Release) && Beter(Release.versie)
                 NieuweVersie := Release.versie
             else
                 Release := ""
         }
         ; Reserve: de netwerkmap, als GitHub niet bereikbaar of niet ingesteld is
-        if (GitHubWeg || this.GitHub = "") && Inst.UpdateMap != "" && FileExist(Inst.UpdateMap "\" this.ExeNaam) {
-            try v := FileGetVersion(Inst.UpdateMap "\" this.ExeNaam)
+        if (GitHubWeg || this.GitHub = "") && Inst.UpdateMap != "" && FileExist(Inst.UpdateMap "\" Naam) {
+            try v := FileGetVersion(Inst.UpdateMap "\" Naam)
             catch
                 v := ""
-            if VersieNummer(v) > VersieNummer(AppVersie)
-                Nieuw := Inst.UpdateMap "\" this.ExeNaam, NieuweVersie := v
+            if Beter(v)
+                Nieuw := Inst.UpdateMap "\" Naam, NieuweVersie := v
         }
+        Soort := Wissel ? " (" Bits "-bit)" : ""
         ; Uitkomst onthouden (Instellingen toont wanneer en wat)
-        this.ZetGekeken(IsObject(Release) ? "versie " NieuweVersie " staat klaar op GitHub"
-            : Nieuw != "" ? "versie " NieuweVersie " staat klaar in de netwerkmap" (GitHubWeg ? " (GitHub niet bereikbaar)" : "")
+        this.ZetGekeken(IsObject(Release) ? "versie " NieuweVersie Soort " staat klaar op GitHub"
+            : Nieuw != "" ? "versie " NieuweVersie Soort " staat klaar in de netwerkmap" (GitHubWeg ? " (GitHub niet bereikbaar)" : "")
             : GitHubWeg ? "GitHub niet bereikbaar; in de netwerkmap niets nieuwers"
+            : Wissel ? "geen " Bits "-bit versie gevonden"
             : "je hebt de nieuwste versie")
         if GitHubWeg && !Stil && Nieuw = ""
-            return Venster.Melding("Updates", "GitHub (" this.GitHub ") was niet bereikbaar of heeft geen release met " this.ExeNaam " en " this.ExeNaam ".sha256." (Inst.UpdateMap != "" ? "`n`nIn de netwerkmap staat ook geen nieuwere versie." : ""), "waarschuwing")
+            return Venster.Melding("Updates", "GitHub (" this.GitHub ") was niet bereikbaar of heeft geen release met " Naam " en " Naam ".sha256." (Inst.UpdateMap != "" ? "`n`nIn de netwerkmap staat ook geen nieuwere versie." : ""), "waarschuwing")
         if Nieuw = "" && !IsObject(Release) {
             if !Stil
                 Venster.Melding("Updates", VanafMap ? "De app start vanaf de netwerkmap (" A_ScriptDir "): na een herstart heb je altijd de versie die daar staat (nu " AppVersie ")."
-                    : Inst.UpdateMap = "" && this.GitHub = "" ? "Er is geen updatemap of GitHub ingesteld." : "Je hebt de nieuwste versie (" AppVersie ").")
+                    : Inst.UpdateMap = "" && this.GitHub = "" ? "Er is geen updatemap of GitHub ingesteld."
+                    : Wissel ? "Pharmacom draait op " Bits "-bit Java, maar er is geen " Bits "-bit versie van de app gevonden (" Naam ")."
+                    : "Je hebt de nieuwste versie (" AppVersie ").", Wissel ? "waarschuwing" : "info")
             return
         }
         if AlleenMelden {
-            if this.Gemeld != NieuweVersie {
-                this.Gemeld := NieuweVersie
-                Log("Nieuwe versie " NieuweVersie " gemeld")
-                Melder.Toon("Versie " NieuweVersie " staat klaar (je hebt " AppVersie "). Klik hier om bij te werken.", , 1, () => Update.Controleer(false))
+            if this.Gemeld != NieuweVersie Soort {
+                this.Gemeld := NieuweVersie Soort
+                Log("Nieuwe versie " NieuweVersie Soort " gemeld")
+                Melder.Toon("Versie " NieuweVersie Soort " staat klaar (je hebt " AppVersie "). Klik hier om bij te werken.", , 1, () => Update.Controleer(false))
             }
             return
         }
         if !A_IsCompiled {
             if !Stil
-                Venster.Melding("Updates", "Versie " NieuweVersie " staat klaar, maar bijwerken kan alleen vanuit de .exe.", "waarschuwing")
+                Venster.Melding("Updates", "Versie " NieuweVersie Soort " staat klaar, maar bijwerken kan alleen vanuit de .exe.", "waarschuwing")
             return
         }
         Waar := IsObject(Release) ? " op GitHub" : ""
-        if !Venster.Vraag("Nieuwe versie beschikbaar", "Versie " NieuweVersie " staat klaar" Waar " (je hebt nu " AppVersie ").`n`nNu bijwerken? De app wordt daarna opnieuw gestart.", "Bijwerken", "Later")
+        Vraag := Wissel
+            ? "Pharmacom draait op " Bits "-bit Java. Deze app is de " Ph.AppBits "-bit versie en kan daar geen verbinding mee maken.`n`nDe " Bits "-bit versie (" NieuweVersie ") staat klaar" Waar ". Nu overstappen? De app wordt daarna opnieuw gestart."
+            : "Versie " NieuweVersie " staat klaar" Waar " (je hebt nu " AppVersie ").`n`nNu bijwerken? De app wordt daarna opnieuw gestart."
+        if !Venster.Vraag(Wissel ? Bits "-bit versie nodig" : "Nieuwe versie beschikbaar", Vraag, Wissel ? "Overstappen" : "Bijwerken", "Later")
             return
         if IsObject(Release) {
             Nieuw := this.GitHubDownload(Release)
@@ -148,7 +175,7 @@ class Update {
             . "copy /y `"" Kopie "`" `"" A_ScriptFullPath "`" >nul 2>&1`r`n"
             . "if errorlevel 1 if %n% lss 30 goto opnieuw`r`n"
             . "start `"`" `"" A_ScriptFullPath "`"`r`ndel `"%~f0`"`r`n", Hulp, "CP0"
-        Log("Bijwerken naar versie " NieuweVersie)
+        Log("Bijwerken naar versie " NieuweVersie Soort)
         Run '"' Hulp '"', , "Hide"
         ExitApp
     }
@@ -166,7 +193,7 @@ class Update {
     ; Nieuwste release: {versie, exe, sha} (download-adressen), of "" als GitHub
     ; niet bereikbaar is of de release de twee bestanden niet heeft. Download
     ; gebruikt de proxy-instellingen van Windows.
-    static GitHubNieuwste() {
+    static GitHubNieuwste(Naam := this.ExeNaam) {
         Json := A_Temp "\Etiketten_autoprinter_release.json"
         try {
             try FileDelete Json
@@ -177,21 +204,22 @@ class Update {
             Log("GitHub niet bereikbaar (" this.GitHub "): " e.Message)
             return ""
         }
-        R := this.LeesRelease(J)
+        R := this.LeesRelease(J, Naam)
         if !IsObject(R)
-            Log("GitHub: geen bruikbare release (" this.GitHub ")")
+            Log("GitHub: geen bruikbare release met " Naam " (" this.GitHub ")")
         return R
     }
 
-    ; Uit het antwoord van GitHub (JSON): {versie, exe, sha} of ""
-    static LeesRelease(J) {
+    ; Uit het antwoord van GitHub (JSON): {versie, exe, sha} of "". Naam = de
+    ; .exe in de release (zie BronNaam)
+    static LeesRelease(J, Naam := this.ExeNaam) {
         if !RegExMatch(J, '"tag_name"\s*:\s*"v?(\d+(?:\.\d+){0,3})"', &T)
             return ""
         Exe := "", Sha := "", Pos := 1
         while Pos := RegExMatch(J, '"browser_download_url"\s*:\s*"([^"]+)"', &U, Pos) {
-            if RegExMatch(U[1], "i)/\Q" this.ExeNaam "\E$")
+            if RegExMatch(U[1], "i)/\Q" Naam "\E$")
                 Exe := U[1]
-            else if RegExMatch(U[1], "i)/\Q" this.ExeNaam ".sha256\E$")
+            else if RegExMatch(U[1], "i)/\Q" Naam ".sha256\E$")
                 Sha := U[1]
             Pos += U.Len
         }
