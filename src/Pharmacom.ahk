@@ -150,10 +150,12 @@ class Ph {
         Start := ProcesStart(this.Pid)
         R.Push("Pharmacom: proces " this.Pid (Bits ? ", " Bits "-bit" : "") (Start != "" ? ", gestart " FormatTime(Start, "dd-MM-yyyy HH:mm:ss") : ""))
 
-        ; Gewijzigd = laatste keer dat de koppeling in een bestand gezet is
+        ; Gewijzigd = laatste keer dat de koppeling in een bestand gezet is.
+        ; Niet met > vergelijken zolang Gewijzigd leeg is: in AutoHotkey v2
+        ; geeft dat een TypeError ("Expected a Number but got an empty string").
         Gewijzigd := ""
         for Bestand in this.PropsBestanden()
-            if FileExist(Bestand) && (t := FileGetTime(Bestand, "M")) > Gewijzigd
+            if FileExist(Bestand) && (t := FileGetTime(Bestand, "M")) != "" && (Gewijzigd = "" || t > Gewijzigd)
                 Gewijzigd := t
         if Bits = 64
             Oorzaak := "Pharmacom draait op 64-bit Java. Deze app (32-bit) kan daar geen verbinding mee maken."
