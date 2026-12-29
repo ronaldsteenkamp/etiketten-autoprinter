@@ -21,6 +21,7 @@ class Venster {
         try DirCreate UiMap
         FileInstall "ui\venster.html", UiMap "\venster.html", 1
         FileInstall "ui\icoon.png", UiMap "\icoon.png", 1
+        FileInstall "ui\rs-logo.svg", UiMap "\rs-logo.svg", 1
         ; De DLL moet dezelfde bitness hebben als de app (beide zitten in de .exe)
         if A_PtrSize = 8
             FileInstall "src\lib\WebView2\64bit\WebView2Loader.dll", Map_ "\WebView2Loader.dll", 1
@@ -56,6 +57,8 @@ class Venster {
         Html := FileRead(UiMap "\venster.html", "UTF-8")
         Png := FileRead(UiMap "\icoon.png", "RAW")
         Html := StrReplace(Html, 'src="icoon.png"', 'src="data:image/png;base64,' Base64(Png) '"')
+        Svg := FileRead(UiMap "\rs-logo.svg", "RAW")
+        Html := StrReplace(Html, 'src="rs-logo.svg"', 'src="data:image/svg+xml;base64,' Base64(Svg) '"')
         this.Wv.NavigateToString(Html)
         Eind := A_TickCount + 15000
         while !this.Klaar && A_TickCount < Eind
@@ -234,6 +237,9 @@ class Venster {
     ; hoofd: 1}, ...]. Geeft het antwoord (v) van de gekozen knop.
     static Keuze(Titel, Tekst, Knoppen, Soort := "vraag") => this.Dialoog({soort: Soort, titel: Titel, tekst: Tekst, knoppen: Knoppen})
 
+    ; Met logo, naam en e-mailadres van de maker onder de tekst
+    static KeuzeMaker(Titel, Tekst, Knoppen, Soort) => this.Dialoog({soort: Soort, titel: Titel, tekst: Tekst, knoppen: Knoppen, maker: AppMaker, contact: AppContact})
+
     ; Timeout (ms) > 0: na die tijd geldt Standaard als antwoord.
     static Dialoog(Gegevens, Timeout := 0, Standaard := "1") {
         Id := ++this.DialoogTeller
@@ -266,25 +272,23 @@ class Venster {
     }
 
     static Feedback() {
-        Keuze := this.Keuze("Vraag of idee?", "Heb je een vraag, loop je ergens tegenaan of heb je een idee om de app beter te maken? Stuur " AppMaker " een bericht via Outlook of Teams"
+        Keuze := this.KeuzeMaker("Vraag of idee?", "Heb je een vraag, loop je ergens tegenaan of heb je een idee om de app beter te maken? Stuur " AppMaker " een bericht via Outlook of Teams"
             . (Update.GitHub != "" ? ", of maak een melding op GitHub (daar kunnen anderen meelezen; je hebt een GitHub-account nodig)" : "") ".`n`n"
             . "De app vult alleen de versie en dergelijke in, nooit pati" Teken.EUml "ntgegevens. Op GitHub ook geen computernaam of apotheek: die meldingen zijn openbaar.", this.FeedbackKnoppen(), "feedback")
         this.StuurFeedback(Keuze)
     }
 
-    ; Verborgen: drie keer snel op het logo klikken
+    ; Via de regel onderaan het venster, of drie keer snel op het logo klikken
     static Over() {
         Tekst := AppTitel " " AppVersie "`n`n"
-            . "Bedacht en gebouwd door " AppMaker ".`n`n"
             . "Met dank aan:`n"
             . Teken.Punt " AutoHotkey`n"
             . Teken.Punt " Lucide (iconen, ISC-licentie)`n"
-            . Teken.Punt " thqby, WebView2 voor AutoHotkey (MIT-licentie)`n`n"
-            . "Vragen of idee" Teken.EUml "n? Stuur gerust een bericht."
+            . Teken.Punt " thqby, WebView2 voor AutoHotkey (MIT-licentie)"
         Log("Over-venster geopend")
         Knoppen := this.FeedbackKnoppen("Sluiten")
         Knoppen.InsertAt(2, {t: "Wat is er nieuw", v: "nieuw", i: "party-popper"})
-        Keuze := this.Keuze("Over deze app", Tekst, Knoppen, "over")
+        Keuze := this.KeuzeMaker("Over deze app", Tekst, Knoppen, "over")
         if Keuze = "nieuw"
             return Wijzigingen.Toon()
         this.StuurFeedback(Keuze)
@@ -309,7 +313,7 @@ class Venster {
             return
         Info := "App: " AppTitel " " AppVersie "`nComputer: " A_ComputerName "`nApotheek: " (Ronde.Apotheek != "" ? Ronde.Apotheek : "onbekend") "`nWindows: " A_OSVersion
         if Keuze = "mail" {
-            Url := "mailto:" AppContact "?subject=" UriEncode(AppTitel ": vraag of idee") "&body=" UriEncode("Hoi " StrSplit(AppMaker, " ")[1] ",`n`n`n`n---`n" Info)
+            Url := "mailto:" AppContact "?subject=" UriEncode(AppTitel " " AppVersie ": vraag, fout of idee") "&body=" UriEncode("Hoi " StrSplit(AppMaker, " ")[1] ",`n`n`n`n---`n" Info)
             try Run Url
             catch
                 return this.Melding("Outlook niet gevonden", "Er kon geen mailprogramma geopend worden. Mail je vraag of idee naar:`n`n" AppContact, "waarschuwing")

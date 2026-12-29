@@ -5,7 +5,8 @@
 
 class Wijzigingen {
     static Lijst := [
-        ["6.20", ["Pharmacom met 64-bit Java (zoals Java 21): er is nu ook een 64-bit versie van de app. Draait Pharmacom op 64-bit Java, dan biedt de app zelf aan over te stappen naar de 64-bit versie; daarna werkt de koppeling weer."]]
+        ["6.21", ["Onderaan het venster staat wie de app maakt. Klik daarop voor Over deze app, met het e-mailadres voor vragen, fouten en ideeën. Dat adres staat nu ook bij Vraag of idee."]]
+        , ["6.20", ["Pharmacom met 64-bit Java (zoals Java 21): er is nu ook een 64-bit versie van de app. Draait Pharmacom op 64-bit Java, dan biedt de app zelf aan over te stappen naar de 64-bit versie; daarna werkt de koppeling weer."]]
         , ["6.19", ["Staat de koppeling met Pharmacom uit, dan gaf de app sinds 6.18 een onverwachte fout [X99] in plaats van de reden. Opgelost: de app zegt nu weer waarom er geen verbinding is."]]
         , ["6.18", ["Koppeling inschakelen: staat de koppeling al aan maar is er toch geen verbinding met Pharmacom, dan zegt de app nu waarom (bijv. 64-bit Java, Java zonder koppeling, of Pharmacom nog niet opnieuw gestart). Dat staat ook in het logbestand en in de diagnose."]]
         , ["6.17", ["Planning: geplande rondes starten weer na het ontgrendelen van de computer (de planning stopte daarna). Stopt de planning toch een keer, dan zet de app hem zelf weer aan."]]

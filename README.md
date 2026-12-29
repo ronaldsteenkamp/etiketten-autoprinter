@@ -62,3 +62,5 @@ installing or operating it. The only automatic network access is reading the lat
 release information from the GitHub API (api.github.com) and, when the user agrees,
 downloading the new version from GitHub. Patient data stays on the local computer
 and the pharmacy's own network folder.
+
+Vragen? Ronald Steenkamp, rsteenkamp@benu.nl

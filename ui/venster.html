@@ -153,6 +153,16 @@ kbd { font-family: inherit; font-size: 10px; font-weight: 600; color: #475569; b
 .link:hover { background: #eef7e6; color: #407c05; }
 .link:hover .ico { color: #407c05; }
 
+/* Maker: klikbare regel boven de voetbalk, en het blokje in Vraag of idee en Over deze app */
+#maker { position: absolute; left: 0; right: 0; bottom: 46px; text-align: center; }
+#maker span { color: #475569; font-size: 11px; cursor: pointer; padding: 3px 8px; border-radius: 6px; }
+#maker span:hover { color: #407c05; text-decoration: underline; }
+.maker { display: flex; align-items: flex-start; margin-top: 16px; padding-top: 14px; border-top: 1px solid #e3e8ef; font-size: 12.5px; line-height: 1.5; color: #475569; }
+.maker img { width: 65px; height: 30px; margin: 3px 14px 0 0; flex-shrink: 0; }
+.maker b { color: #0f172a; font-weight: 600; }
+.maker .adres { color: #356804; font-weight: 600; text-decoration: underline; cursor: pointer; }
+[role=button]:focus-visible { outline: 2px solid #407c05; outline-offset: 2px; border-radius: 4px; }
+
 /* Dialoog */
 #scherm { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(15,23,42,.5); display: none; }
 #scherm.open { display: block; }
@@ -316,6 +326,8 @@ select.veld { padding: 0 6px; }
     </div>
     <div id="hint"></div>
 </div>
+
+<div id="maker"><span role="button" tabindex="0" title="Over deze app" onclick="stuur('link/over')">Gemaakt door Ronald Steenkamp</span></div>
 
 <div id="voet">
     <span class="link" title="Opties, wachttijden en updates (Ctrl+I)" onclick="stuur('link/instellingen')"><span class="ico" data-i="settings"></span>Instellingen</span>
@@ -513,11 +525,17 @@ function api(cmd, j) {
     return "";
 }
 
+// Logo, naam en adres van de maker; klikken op het adres doet hetzelfde als de knop Outlook
+function makerHtml(d) {
+    return '<div class="maker"><img src="rs-logo.svg" alt=""><div><b>Gemaakt door ' + esc(d.maker) + "</b><br>Vraag, fout of idee? Neem contact met mij op.<br>" +
+           '<span class="adres" role="button" tabindex="0" title="Mail opstellen in Outlook" onclick="stuur(\'dialoog/' + d.id + '/mail\')">' + esc(d.contact) + "</span><br>" +
+           "Stuur geen pati&euml;ntgegevens mee.</div></div>";
+}
 function toonDialoog(d) {
     var dl = $("dialoog");
     dl.className = "d-" + (d.soort || "vraag");
     var h = '<div class="dkop"><div class="drond ico">' + (DialoogIco[d.soort] || DialoogIco.vraag) + '</div><div class="dtitel">' + esc(d.titel) + "</div></div>" +
-            '<div class="dtekst dun">' + esc(d.tekst) + "</div><div class=\"dknoppen\">";
+            '<div class="dtekst dun">' + esc(d.tekst) + "</div>" + (d.maker ? makerHtml(d) : "") + "<div class=\"dknoppen\">";
     if (d.knoppen && d.knoppen.length) {
         // Meerdere knoppen: [{t: tekst, v: antwoord, hoofd: "1"}, ...]
         for (var i = 0; i < d.knoppen.length; i++) {
@@ -816,6 +834,7 @@ function planOpslaan(id) {
 // --- Sneltoetsen (F1 = overzicht) ---
 document.addEventListener("keydown", function (e) {
     var open = $("scherm").className == "open";
+    if ((e.key == "Enter" || e.key == " ") && !e.ctrlKey && e.target.getAttribute && e.target.getAttribute("role") == "button") { e.preventDefault(); e.target.click(); return; }
     if (e.key == "F1") { e.preventDefault(); stuur("link/sneltoetsen"); return; }
     if (e.key == "Escape") {
         e.preventDefault();
